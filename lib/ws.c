@@ -481,6 +481,17 @@ static CURLcode ws_dec_read_head(struct ws_decoder *dec,
       return CURLE_RECV_ERROR;
     }
 
+    /* Control frames (PING/PONG/CLOSE) MUST have a payload of at most
+     * 125 bytes, also when the length is encoded in the extended
+     * (16/64 bit) format. The early checks above only cover the 7-bit
+     * length case, so verify the final payload length here. */
+    if((dec->frame_flags & (CURLWS_PING | CURLWS_PONG | CURLWS_CLOSE)) &&
+       (dec->payload_len > WS_MAX_CNTRL_LEN)) {
+      failf(data, "[WS] received control frame is too big");
+      ws_dec_reset(dec);
+      return CURLE_RECV_ERROR;
+    }
+
     dec->frame_age = 0;
     dec->payload_offset = 0;
     ws_dec_info(dec, data, "head");
